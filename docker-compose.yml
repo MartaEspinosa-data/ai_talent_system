@@ -1,0 +1,66 @@
+# ─── AI Talent Intelligence — Docker Compose ─────────────────────────
+# Production-ready multi-service deployment
+# Usage:
+#   docker compose up --build          (first time / rebuild)
+#   docker compose up -d               (detached mode)
+#   docker compose down                (stop all)
+#   docker compose logs -f backend     (follow logs)
+# ───────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── FastAPI Backend ──────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    container_name: ai_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - SQLITE_DB_PATH=/app/data/memory.db
+      - CHROMA_PERSIST_DIR=/app/data/chroma_db
+    volumes:
+      - app_data:/app/data
+    networks:
+      - talent_net
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # ── Streamlit Frontend ─────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend.Dockerfile
+    container_name: ai_frontend
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      - API_BASE=http://backend:8000
+    networks:
+      - talent_net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+# ── Shared Network ──────────────────────────────────────────────────
+networks:
+  talent_net:
+    driver: bridge
+    name: ai_talent_network
+
+# ── Persistent Volumes ──────────────────────────────────────────────
+volumes:
+  app_data:
+    driver: local
+    name: ai_talent_data

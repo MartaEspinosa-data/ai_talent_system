@@ -30,6 +30,10 @@ class AnalysisResponse(BaseModel):
     result: Optional[AnalysisResult] = None
     error: Optional[str] = None
     mode: str = Field(description="'ai' for real analysis, 'demo' for mock")
+    rag_sources: list[str] = Field(
+        default=[],
+        description="Knowledge base sources used in the analysis",
+    )
 
 
 class HistoryItem(BaseModel):
@@ -62,3 +66,52 @@ class AnalysisDetailResponse(BaseModel):
     recommendation: str
     result: AnalysisResult
     created_at: str
+
+
+# ─── Knowledge Base Schemas ─────────────────────────────────────────────
+
+
+class KnowledgeBaseStats(BaseModel):
+    """Statistics about the knowledge base."""
+
+    count: int = 0
+    sources: dict[str, int] = {}
+    types: dict[str, int] = {}
+    status: str = "unknown"
+
+
+class KnowledgeUploadResponse(BaseModel):
+    """Response after uploading a document to the knowledge base."""
+
+    success: bool
+    source: str = ""
+    format: str = ""
+    sections_found: int = 0
+    chunks_stored: int = 0
+    doc_type: str = ""
+    error: Optional[str] = None
+
+
+class KnowledgeSearchResult(BaseModel):
+    """A single search result from the knowledge base."""
+
+    content_preview: str
+    metadata: dict = {}
+    relevance_score: float = 0.0
+
+
+class KnowledgeSearchResponse(BaseModel):
+    """Response for knowledge base search queries."""
+
+    success: bool
+    results: list[KnowledgeSearchResult] = []
+    query: str = ""
+
+
+class KnowledgeDeleteResponse(BaseModel):
+    """Response after deleting documents from the knowledge base."""
+
+    success: bool
+    deleted_count: int = 0
+    source: str = ""
+    error: Optional[str] = None

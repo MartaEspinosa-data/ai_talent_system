@@ -297,7 +297,7 @@ def fetch_analysis_detail(analysis_id: int) -> dict | None:
     return None
 
 
-def display_analysis_result(result: dict, mode: str):
+def display_analysis_result(result: dict, mode: str, rag_sources: list = None):
     """Render the analysis result UI using Executive Dashboard principles."""
     
     # ── Tabs for Organization ──
@@ -362,6 +362,19 @@ def display_analysis_result(result: dict, mode: str):
             st.markdown("#### 🔍 Areas of Concern")
             for w in result["weaknesses"]:
                 st.markdown(f"- {w}")
+
+        # ── RAG Source Attribution ──
+        if rag_sources:
+            st.markdown("")
+            st.markdown(f"""
+                <div class="result-card" style="background: rgba(124, 131, 255, 0.04); border-color: rgba(124, 131, 255, 0.15);">
+                    <h3>📚 Knowledge Sources Used</h3>
+                    <p style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">
+                        The AI referenced these sources from the knowledge base during analysis:
+                    </p>
+                    {''.join(f'<span style="display:inline-block; background:rgba(124,131,255,0.12); color:#5a5fcf; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.82rem; font-weight:500; margin:0.2rem 0.3rem 0.2rem 0;">{src}</span>' for src in rag_sources)}
+                </div>
+            """, unsafe_allow_html=True)
 
     with tab_skills:
         st.markdown("### 🎯 Skill Gap Analysis")
@@ -694,7 +707,187 @@ if analyze_button and uploaded_file and job_description:
 # Display persistent analysis if it exists
 if "current_analysis" in st.session_state:
     data = st.session_state.current_analysis
-    display_analysis_result(data["result"], data.get("mode", "ai"))
+    display_analysis_result(
+        data["result"],
+        data.get("mode", "ai"),
+        data.get("rag_sources", []),
+    )
+
+
+# ─── Knowledge Base Management Section ──────────────────────────────────
+
+st.markdown("---")
+st.markdown("""
+    <div class="hero-banner" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); padding: 1.5rem 2rem;">
+        <h1 style="font-size: 1.6rem;">📚 Knowledge Base</h1>
+        <p>Manage the documents that power your AI recruitment analysis</p>
+    </div>
+""", unsafe_allow_html=True)
+
+
+def fetch_kb_stats():
+    """Fetch knowledge base statistics."""
+    try:
+        resp = requests.get(f"{API_BASE}/knowledge/stats", timeout=5)
+        return resp.json()
+    except Exception:
+        return {"count": 0, "sources": {}, "types": {}, "status": "offline"}
+
+
+def fetch_kb_search(query, k=5):
+    """Search the knowledge base."""
+    try:
+        resp = requests.get(
+            f"{API_BASE}/knowledge/search",
+            params={"q": query, "k": k},
+            timeout=10,
+        )
+        data = resp.json()
+        if data.get("success"):
+            return data.get("results", [])
+    except Exception:
+        pass
+    return []
+
+
+kb_tab_stats, kb_tab_upload, kb_tab_search = st.tabs([
+    "📊 Statistics", "📤 Upload Documents", "🔍 Search & Test"
+])
+
+with kb_tab_stats:
+    stats = fetch_kb_stats()
+    stat_col1, stat_col2, stat_col3 = st.columns(3)
+
+    with stat_col1:
+        st.metric("Total Chunks", stats.get("count", 0))
+    with stat_col2:
+        st.metric("Sources", len(stats.get("sources", {})))
+    with stat_col3:
+        status = stats.get("status", "unknown")
+        status_emoji = {"active": "🟢", "empty": "🟡", "disabled": "🔴"}.get(status, "⚪")
+        st.metric("Status", f"{status_emoji} {status.title()}")
+
+    # Sources breakdown
+    sources = stats.get("sources", {})
+    if sources:
+        st.markdown("#### 📁 Sources")
+        for src_name, chunk_count in sources.items():
+            src_col1, src_col2 = st.columns([4, 1])
+            with src_col1:
+                st.markdown(f"""
+                    <div class="result-card" style="padding: 0.8rem 1rem; margin-bottom: 0.4rem;">
+                        <strong>{src_name}</strong>
+                        <span style="color: #888; margin-left: 0.5rem;">{chunk_count} chunks</span>
+                    </div>
+                """, unsafe_allow_html=True)
+            with src_col2:
+                if st.button("🗑️", key=f"del_{src_name}", help=f"Delete '{src_name}'"):
+                    try:
+                        resp = requests.delete(
+                            f"{API_BASE}/knowledge/documents",
+                            params={"source": src_name},
+                            timeout=10,
+                        )
+                        data = resp.json()
+                        if data.get("success"):
+                            st.success(f"Deleted {data['deleted_count']} chunks from '{src_name}'")
+                            st.rerun()
+                        else:
+                            st.error("Delete failed")
+                    except Exception as e:
+                        st.error(f"Error: {e}")
+
+    # Types breakdown
+    types = stats.get("types", {})
+    if types:
+        st.markdown("#### 🏷️ Document Types")
+        for type_name, count in types.items():
+            st.markdown(f"- **{type_name}**: {count} chunks")
+
+
+with kb_tab_upload:
+    st.markdown("#### Upload a document to the knowledge base")
+    st.caption("Supported formats: EPUB, PDF, DOCX, TXT, Markdown")
+
+    kb_file = st.file_uploader(
+        "Choose a document",
+        type=["epub", "pdf", "docx", "txt", "md"],
+        key="kb_upload",
+        label_visibility="collapsed",
+    )
+
+    doc_type = st.selectbox(
+        "Document Type",
+        ["methodology_book", "interview_guide", "company_policy", "reference", "other"],
+        index=0,
+        help="Categorize the document for filtered retrieval",
+    )
+
+    if kb_file:
+        st.info(f"📄 **{kb_file.name}** ({kb_file.size / 1024:.1f} KB)")
+
+        if st.button("🚀 Ingest Document", type="primary", use_container_width=True):
+            with st.spinner("Chunking and embedding document..."):
+                try:
+                    resp = requests.post(
+                        f"{API_BASE}/knowledge/upload",
+                        files={"file": (kb_file.name, kb_file.getvalue())},
+                        data={"doc_type": doc_type},
+                        timeout=120,
+                    )
+                    data = resp.json()
+                    if data.get("success"):
+                        st.success(
+                            f"✅ Ingested **{data.get('chunks_stored', 0)} chunks** "
+                            f"from '{data.get('source', kb_file.name)}'  \n"
+                            f"Format: {data.get('format', '?')} · "
+                            f"Sections: {data.get('sections_found', '?')}"
+                        )
+                        st.balloons()
+                    else:
+                        st.error(f"❌ {data.get('error', 'Unknown error')}")
+                except Exception as e:
+                    st.error(f"❌ Upload failed: {e}")
+
+
+with kb_tab_search:
+    st.markdown("#### Test retrieval quality")
+    st.caption("Enter a query to see what the RAG system would retrieve")
+
+    search_query = st.text_input(
+        "Search query",
+        placeholder="e.g., structured interview process, scorecard methodology...",
+        label_visibility="collapsed",
+    )
+
+    search_k = st.slider("Results to return", min_value=1, max_value=15, value=5)
+
+    if search_query:
+        with st.spinner("Searching knowledge base..."):
+            results = fetch_kb_search(search_query, k=search_k)
+
+        if results:
+            st.markdown(f"**Found {len(results)} results:**")
+            for i, r in enumerate(results):
+                score = r.get("relevance_score", 0)
+                meta = r.get("metadata", {})
+                source = meta.get("source", "Unknown")
+                chapter = meta.get("chapter", "")
+
+                score_color = "#00b09b" if score >= 0.7 else "#f7971e" if score >= 0.4 else "#cb2d3e"
+
+                with st.expander(
+                    f"#{i+1} — {source} {'(' + chapter + ')' if chapter else ''} "
+                    f"· Score: {score:.3f}"
+                ):
+                    st.markdown(f"""
+                        <div style="border-left: 3px solid {score_color}; padding-left: 1rem; margin: 0.5rem 0;">
+                            <p style="color: #2d2d44; line-height: 1.6;">{r.get('content_preview', '')}</p>
+                        </div>
+                    """, unsafe_allow_html=True)
+                    st.json(meta)
+        elif search_query.strip():
+            st.warning("No results found. Try a different query or upload more documents.")
 
 
 # Footer

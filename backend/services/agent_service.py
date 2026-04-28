@@ -104,7 +104,7 @@ def _generate_demo_result(cv_text: str, job_description: str) -> AnalysisResult:
 
 # ─── Core Analysis ──────────────────────────────────────────────────────
 
-def process_candidate(cv_text: str, job_description: str) -> tuple[AnalysisResult, str]:
+def process_candidate(cv_text: str, job_description: str) -> tuple[AnalysisResult, str, list[str]]:
     """
     Analyze a candidate's CV against a job description.
 
@@ -119,8 +119,11 @@ def process_candidate(cv_text: str, job_description: str) -> tuple[AnalysisResul
         job_description: The job description to match against.
 
     Returns:
-        Tuple of (AnalysisResult, mode) where mode is 'ai' or 'demo'.
+        Tuple of (AnalysisResult, mode, rag_sources) where mode is 'ai' or 'demo'
+        and rag_sources is a list of source labels used in the analysis.
     """
+    rag_sources = []
+
     # ── Step 1: Check if we can use real AI ──
     if not settings.has_openai_key:
         logger.info("No OpenAI key — generating demo result")
@@ -128,9 +131,19 @@ def process_candidate(cv_text: str, job_description: str) -> tuple[AnalysisResul
         mode = "demo"
     else:
         # ── Step 2: Retrieve RAG context ──
-        rag_context = retrieve_context(job_description)
+        rag_context, sources = retrieve_context(job_description)
         context_note = ""
         if rag_context:
+            # Build source attribution labels
+            seen = set()
+            for src in sources:
+                label = src.get("source", "Unknown")
+                chapter = src.get("chapter", "")
+                if chapter and chapter != "full_document":
+                    label = f"{label} — {chapter}"
+                if label not in seen:
+                    seen.add(label)
+                    rag_sources.append(label)
             context_note = (
                 f"\n\n--- ADDITIONAL CONTEXT FROM PREVIOUS ANALYSES ---\n"
                 f"{rag_context}\n"
@@ -207,4 +220,4 @@ def process_candidate(cv_text: str, job_description: str) -> tuple[AnalysisResul
         mode=mode,
     )
 
-    return result, mode
+    return result, mode, rag_sources

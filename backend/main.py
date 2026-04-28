@@ -1,10 +1,12 @@
 """
 AI Talent Intelligence System — FastAPI Backend.
-Exposes REST endpoints for candidate analysis and history.
+Exposes REST endpoints for candidate analysis, history, and knowledge base management.
 """
 
 import logging
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+import os
+import tempfile
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import settings
@@ -13,10 +15,21 @@ from backend.schemas import (
     AnalysisDetailResponse,
     HistoryResponse,
     HistoryItem,
+    KnowledgeBaseStats,
+    KnowledgeUploadResponse,
+    KnowledgeSearchResponse,
+    KnowledgeSearchResult,
+    KnowledgeDeleteResponse,
 )
 from backend.services.agent_service import process_candidate
 from backend.utils.pdf_parser import extract_text_from_pdf
 from backend.services.memory_service import get_history, get_total_count, get_analysis_by_id
+from backend.services.rag_service import (
+    get_collection_stats,
+    search_knowledge_base,
+    delete_documents_by_source,
+)
+from backend.services.ingest_service import ingest_file, SUPPORTED_EXTENSIONS
 
 # ─── Logging Setup ──────────────────────────────────────────────────────
 
@@ -36,7 +49,7 @@ app = FastAPI(
         "Analyzes candidate CVs against job descriptions using LLM agents, "
         "RAG retrieval, and persistent memory."
     ),
-    version="1.0.0",
+    version="1.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -55,7 +68,7 @@ app.add_middleware(
 )
 
 
-# ─── Endpoints ──────────────────────────────────────────────────────────
+# ─── Core Endpoints ────────────────────────────────────────────────────
 
 @app.get("/health")
 async def health_check():
@@ -63,7 +76,7 @@ async def health_check():
     return {
         "status": "healthy",
         "ai_mode": "enabled" if settings.has_openai_key else "demo",
-        "version": "1.0.0",
+        "version": "1.1.0",
     }
 
 
@@ -111,8 +124,10 @@ async def analyze_candidate(
 
     # Run analysis
     try:
-        result, mode = process_candidate(cv_text, job_description)
-        return AnalysisResponse(success=True, result=result, mode=mode)
+        result, mode, rag_sources = process_candidate(cv_text, job_description)
+        return AnalysisResponse(
+            success=True, result=result, mode=mode, rag_sources=rag_sources
+        )
     except Exception as e:
         logger.error(f"Analysis failed: {e}")
         return AnalysisResponse(success=False, error=str(e), mode="error")
@@ -175,13 +190,130 @@ async def get_analysis_detail(analysis_id: int):
     )
 
 
+# ─── Knowledge Base Endpoints ──────────────────────────────────────────
+
+@app.get("/knowledge/stats", response_model=KnowledgeBaseStats)
+async def knowledge_stats():
+    """
+    Get statistics about the RAG knowledge base.
+
+    Returns document count, source breakdown, and type breakdown.
+    """
+    stats = get_collection_stats()
+    return KnowledgeBaseStats(**stats)
+
+
+@app.post("/knowledge/upload", response_model=KnowledgeUploadResponse)
+async def knowledge_upload(
+    file: UploadFile = File(
+        ..., description="Document to ingest (PDF, EPUB, DOCX, TXT, MD)"
+    ),
+    doc_type: str = Form(
+        default="reference",
+        description="Document type label (e.g., methodology_book, interview_guide, reference)",
+    ),
+):
+    """
+    Upload and ingest a document into the RAG knowledge base.
+
+    The document is chunked with semantic boundaries and stored with
+    rich metadata for filtered retrieval during candidate analysis.
+    """
+    # Validate extension
+    filename = file.filename or "unknown"
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail=(
+                f"Unsupported format: {ext}. "
+                f"Supported: {', '.join(SUPPORTED_EXTENSIONS)}"
+            ),
+        )
+
+    # Save to a temp file for processing
+    try:
+        suffix = ext
+        with tempfile.NamedTemporaryFile(
+            delete=False, suffix=suffix, dir=settings.CHROMA_PERSIST_DIR
+        ) as tmp:
+            content = await file.read()
+            tmp.write(content)
+            tmp_path = tmp.name
+
+        # Ingest
+        result = ingest_file(
+            file_path=tmp_path,
+            doc_type=doc_type,
+            extra_metadata={"original_filename": filename},
+        )
+
+        # Clean up temp file
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+        if result["status"] == "success":
+            # Override source to use original filename
+            result["source"] = filename
+            return KnowledgeUploadResponse(success=True, **{
+                k: v for k, v in result.items() if k != "status"
+            })
+        else:
+            return KnowledgeUploadResponse(
+                success=False, error=result.get("error", "Unknown error")
+            )
+
+    except Exception as e:
+        logger.error(f"Knowledge upload failed: {e}")
+        return KnowledgeUploadResponse(
+            success=False, error=f"Upload failed: {e}"
+        )
+
+
+@app.get("/knowledge/search", response_model=KnowledgeSearchResponse)
+async def knowledge_search(
+    q: str = Query(..., description="Search query"),
+    k: int = Query(default=5, ge=1, le=20, description="Number of results"),
+):
+    """
+    Search the knowledge base — useful for testing retrieval quality.
+
+    Returns matching documents with content previews and relevance scores.
+    """
+    results = search_knowledge_base(query=q, k=k)
+    return KnowledgeSearchResponse(
+        success=True,
+        results=[KnowledgeSearchResult(**r) for r in results],
+        query=q,
+    )
+
+
+@app.delete("/knowledge/documents", response_model=KnowledgeDeleteResponse)
+async def knowledge_delete(
+    source: str = Query(
+        ..., description="Source name to delete all documents for"
+    ),
+):
+    """
+    Delete all documents from a specific source in the knowledge base.
+    """
+    deleted = delete_documents_by_source(source)
+    return KnowledgeDeleteResponse(
+        success=deleted > 0,
+        deleted_count=deleted,
+        source=source,
+    )
+
+
 # ─── Startup Event ──────────────────────────────────────────────────────
 
 @app.on_event("startup")
 async def startup_event():
     """Log startup information."""
     logger.info("=" * 60)
-    logger.info("  AI Talent Intelligence System v1.0.0")
+    logger.info("  AI Talent Intelligence System v1.1.0")
     logger.info(f"  AI Mode: {'ENABLED' if settings.has_openai_key else 'DEMO'}")
     logger.info(f"  Docs: http://localhost:{settings.API_PORT}/docs")
     logger.info("=" * 60)

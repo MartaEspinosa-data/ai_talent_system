@@ -114,7 +114,7 @@ class TestAnalyzeEndpoint:
             interview_questions=["Tell me about your data pipeline experience."],
             recommendation="YES",
         )
-        mock_process.return_value = (mock_result, "demo")
+        mock_process.return_value = (mock_result, "demo", [])
 
         pdf_bytes = _create_minimal_pdf("Jane Smith\nData Engineer\nPython, SQL, AWS")
         response = client.post(

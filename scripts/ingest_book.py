@@ -27,7 +27,7 @@ def main():
     parser.add_argument(
         "file_path",
         nargs="?",
-        default="backend/books/Who The A Method for Hiring_ (z-library.sk, 1lib.sk, z-lib.sk)-1.epub",
+        default="backend/books/Who The A Method for Hiring.epub",
         help="Path to the document to ingest.",
     )
     parser.add_argument(

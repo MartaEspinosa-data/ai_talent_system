@@ -6,6 +6,7 @@ All documents are chunked with semantic boundaries and stored with rich metadata
 
 import os
 import logging
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -24,6 +25,35 @@ _text_splitter = RecursiveCharacterTextSplitter(
     length_function=len,
     is_separator_regex=False,
 )
+
+
+# ─── Utility Functions ─────────────────────────────────────────────────
+
+
+def _clean_source_name(name: str) -> str:
+    """
+    Clean a filename/source name to extract a clean title.
+    Removes extensions, Z-Library tags, and trailing download counters.
+    """
+    # Remove extension if present
+    stem = Path(name).stem
+
+    # Remove patterns in parentheses that look like library tags (z-lib, 1lib, etc.)
+    stem = re.sub(
+        r"\(.*?(z-lib|1lib|z-library|libgen|zlibrary).*?\)",
+        "",
+        stem,
+        flags=re.IGNORECASE,
+    )
+
+    # Remove trailing download counters like -1, (1), etc.
+    stem = re.sub(r"-\d+$", "", stem)
+    stem = re.sub(r"\(\d+\)$", "", stem)
+
+    # Cleanup trailing underscores, dashes, and extra whitespace
+    stem = stem.strip().rstrip("_").rstrip("-").strip()
+
+    return stem if stem else name
 
 
 # ─── Format-Specific Extractors ────────────────────────────────────────
@@ -149,7 +179,7 @@ def ingest_file(
             ),
         }
 
-    source_name = os.path.basename(file_path)
+    source_name = _clean_source_name(os.path.basename(file_path))
     logger.info(f"📖 Ingesting '{source_name}' ({ext} format)...")
 
     # Step 1: Extract raw text sections
@@ -234,6 +264,7 @@ def ingest_text(
 
     chunks = _text_splitter.split_text(text.strip())
     now = datetime.now().isoformat()
+    source_name = _clean_source_name(source_name)
 
     all_metadatas = []
     for i, _chunk in enumerate(chunks):

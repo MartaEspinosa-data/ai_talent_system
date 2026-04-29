@@ -363,18 +363,6 @@ def display_analysis_result(result: dict, mode: str, rag_sources: list = None):
             for w in result["weaknesses"]:
                 st.markdown(f"- {w}")
 
-        # ── RAG Source Attribution ──
-        if rag_sources:
-            st.markdown("")
-            st.markdown(f"""
-                <div class="result-card" style="background: rgba(124, 131, 255, 0.04); border-color: rgba(124, 131, 255, 0.15);">
-                    <h3>📚 Knowledge Sources Used</h3>
-                    <p style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">
-                        The AI referenced these sources from the knowledge base during analysis:
-                    </p>
-                    {''.join(f'<span style="display:inline-block; background:rgba(124,131,255,0.12); color:#5a5fcf; padding:0.25rem 0.7rem; border-radius:20px; font-size:0.82rem; font-weight:500; margin:0.2rem 0.3rem 0.2rem 0;">{src}</span>' for src in rag_sources)}
-                </div>
-            """, unsafe_allow_html=True)
 
     with tab_skills:
         st.markdown("### 🎯 Skill Gap Analysis")
@@ -410,73 +398,131 @@ def display_analysis_result(result: dict, mode: str, rag_sources: list = None):
 
 
 
-# ─── Job Description Templates ──────────────────────────────────────────
-
 JOB_TEMPLATES = {
     "— Select a template (optional) —": "",
-    "Senior Python Developer": (
-        "Senior Python Developer\n\n"
-        "What You'll Do:\n"
-        "- Design and implement scalable backend services using Python\n"
-        "- Build RESTful APIs with FastAPI or Django\n"
-        "- Optimize database queries and data pipelines\n"
-        "- Mentor junior developers and conduct code reviews\n"
-        "- Collaborate with cross-functional teams on product features\n\n"
-        "Requirements:\n"
-        "- 5+ years of professional Python experience\n"
-        "- Strong knowledge of FastAPI, Django, or Flask\n"
-        "- Experience with PostgreSQL, Redis, and message queues\n"
-        "- Cloud infrastructure experience (AWS or GCP)\n"
-        "- Solid understanding of CI/CD and Docker\n"
-        "- Excellent communication and teamwork skills"
+    "AI Engineer": (
+        "AI Engineer (Mid-Senior)\n\n"
+        "Responsibilities:\n"
+        "- Design and deploy AI-powered applications\n"
+        "- Integrate large language models into business workflows\n"
+        "- Build retrieval augmented generation systems\n"
+        "- Optimize inference performance\n"
+        "- Collaborate with product and engineering teams\n\n"
+        "Required Skills:\n"
+        "- Python, Machine Learning, LLM integration\n"
+        "- Prompt Engineering, API Development\n"
+        "- Vector Databases, Docker, Cloud Platforms\n\n"
+        "Preferred Skills:\n"
+        "- LangChain, FastAPI, MLOps, Kubernetes"
+    ),
+    "Data Analyst": (
+        "Data Analyst (Mid-Level)\n\n"
+        "Responsibilities:\n"
+        "- Analyze business data to identify trends and insights\n"
+        "- Create interactive dashboards and generate detailed reports\n"
+        "- Identify business insights and support decision making\n"
+        "- Support data-driven product and business strategy\n\n"
+        "Required Skills:\n"
+        "- SQL, Excel, Python\n"
+        "- Data Visualization, Statistics, Business Intelligence\n\n"
+        "Preferred Skills:\n"
+        "- Tableau, Power BI, A/B Testing, Data Storytelling"
     ),
     "Data Engineer": (
-        "Data Engineer\n\n"
-        "What You'll Do:\n"
-        "- Build and maintain ETL/ELT pipelines for large-scale data processing\n"
-        "- Design data warehouse schemas and optimize query performance\n"
-        "- Implement real-time streaming solutions with Kafka or Spark\n"
-        "- Ensure data quality, governance, and documentation\n"
-        "- Partner with data scientists to deploy ML models to production\n\n"
-        "Requirements:\n"
-        "- 3+ years of data engineering experience\n"
-        "- Proficiency in Python and SQL\n"
-        "- Experience with Spark, Airflow, or dbt\n"
-        "- Knowledge of cloud data platforms (Snowflake, BigQuery, Redshift)\n"
-        "- Familiarity with Docker and Kubernetes\n"
-        "- Strong analytical and problem-solving skills"
-    ),
-    "Full Stack Developer": (
-        "Full Stack Developer\n\n"
-        "What You'll Do:\n"
-        "- Develop responsive web applications using React and Node.js\n"
-        "- Design and implement RESTful and GraphQL APIs\n"
-        "- Write unit and integration tests for frontend and backend\n"
-        "- Participate in agile ceremonies and sprint planning\n"
-        "- Deploy and monitor applications in cloud environments\n\n"
-        "Requirements:\n"
-        "- 3+ years of full stack development experience\n"
-        "- Strong proficiency in JavaScript/TypeScript, React, and Node.js\n"
-        "- Experience with relational databases and NoSQL stores\n"
-        "- Familiarity with CI/CD pipelines and containerization\n"
-        "- Understanding of web security best practices\n"
-        "- Bachelor's degree in Computer Science or equivalent experience"
+        "Data Engineer (Senior)\n\n"
+        "Responsibilities:\n"
+        "- Build and maintain scalable data pipelines (ETL/ELT)\n"
+        "- Maintain data quality and design efficient data models\n"
+        "- Optimize SQL performance and database schemas\n"
+        "- Collaborate with analytics and data science teams\n\n"
+        "Required Skills:\n"
+        "- Python, SQL, ETL, Airflow\n"
+        "- Cloud Platforms (AWS/GCP), Data Warehousing, Docker\n\n"
+        "Preferred Skills:\n"
+        "- dbt, Spark, Kafka, Terraform"
     ),
     "Machine Learning Engineer": (
-        "Machine Learning Engineer\n\n"
-        "What You'll Do:\n"
-        "- Design, train, and deploy ML models to production\n"
-        "- Build feature engineering pipelines and experiment tracking\n"
-        "- Optimize model performance and inference latency\n"
-        "- Collaborate with research scientists on novel approaches\n"
-        "- Maintain ML infrastructure and monitoring dashboards\n\n"
-        "Requirements:\n"
-        "- 3+ years of ML engineering experience\n"
-        "- Strong Python skills with PyTorch or TensorFlow\n"
-        "- Experience with MLOps tools (MLflow, Kubeflow, SageMaker)\n"
-        "- Knowledge of NLP, computer vision, or recommendation systems\n"
-        "- Solid foundation in statistics and linear algebra\n"
-        "- Experience deploying models with Docker and REST APIs"
+        "Machine Learning Engineer (Senior)\n\n"
+        "Responsibilities:\n"
+        "- Train, evaluate, and deploy machine learning models\n"
+        "- Deploy models into production environments\n"
+        "- Monitor model performance and inference latency\n"
+        "- Optimize inference pipelines and MLOps workflows\n"
+        "- Collaborate with data scientists and product teams\n\n"
+        "Required Skills:\n"
+        "- Python, Machine Learning, TensorFlow, PyTorch\n"
+        "- Model Deployment, APIs, Docker, Cloud Platforms\n\n"
+        "Preferred Skills:\n"
+        "- Kubernetes, MLOps, Feature Engineering, Monitoring"
+    ),
+    "Data Scientist": (
+        "Data Scientist (Senior)\n\n"
+        "Responsibilities:\n"
+        "- Analyze business data and build predictive models\n"
+        "- Design and execute experiments (A/B testing)\n"
+        "- Communicate complex insights to stakeholders\n"
+        "- Support business decisions with statistical evidence\n\n"
+        "Required Skills:\n"
+        "- Python, Statistics, Machine Learning, SQL\n"
+        "- Data Visualization, Experimentation\n\n"
+        "Preferred Skills:\n"
+        "- NLP, Deep Learning, A/B Testing, Business Intelligence"
+    ),
+    "Software Engineer": (
+        "Software Engineer (Mid-Level)\n\n"
+        "Responsibilities:\n"
+        "- Design and develop scalable backend services\n"
+        "- Write clean, maintainable, and efficient code\n"
+        "- Participate in code reviews and architectural discussions\n"
+        "- Implement RESTful APIs and integrate with third-party services\n\n"
+        "Required Skills:\n"
+        "- Python, Java, or Go\n"
+        "- SQL & NoSQL Databases\n"
+        "- System Design, Docker, Git\n\n"
+        "Preferred Skills:\n"
+        "- Kubernetes, Cloud Native (AWS/Azure), Microservices"
+    ),
+    "DevOps Engineer": (
+        "DevOps Engineer (Senior)\n\n"
+        "Responsibilities:\n"
+        "- Automate infrastructure provisioning and management\n"
+        "- Maintain CI/CD pipelines and deployment workflows\n"
+        "- Monitor system health, performance, and security\n"
+        "- Optimize cloud costs and resource utilization\n\n"
+        "Required Skills:\n"
+        "- Terraform, Ansible, or Pulumi\n"
+        "- Kubernetes, Docker, Jenkins/GitHub Actions\n"
+        "- Cloud Platforms (AWS, GCP, or Azure)\n\n"
+        "Preferred Skills:\n"
+        "- Python/Go for automation, Security best practices"
+    ),
+    "Frontend Engineer": (
+        "Frontend Engineer (Senior)\n\n"
+        "Responsibilities:\n"
+        "- Build responsive and performant web applications\n"
+        "- Collaborate with designers to implement UI/UX specs\n"
+        "- Optimize frontend performance and bundle size\n"
+        "- Lead architectural decisions for frontend state management\n\n"
+        "Required Skills:\n"
+        "- React, TypeScript, Modern CSS\n"
+        "- State management (Redux, Zustand, or Recoil)\n"
+        "- Web performance optimization, Testing (Jest/Cypress)\n\n"
+        "Preferred Skills:\n"
+        "- Next.js, GraphQL, Design Systems"
+    ),
+    "Product Manager": (
+        "Technical Product Manager\n\n"
+        "Responsibilities:\n"
+        "- Define product vision, strategy, and roadmap\n"
+        "- Write detailed PRDs and technical specifications\n"
+        "- Prioritize backlog based on business value and complexity\n"
+        "- Act as a bridge between engineering, design, and business\n\n"
+        "Required Skills:\n"
+        "- Product discovery, Roadmap planning, Agile/Scrum\n"
+        "- Technical literacy (understanding APIs, architecture)\n"
+        "- Data analysis (SQL, Amplitude, Mixpanel)\n\n"
+        "Preferred Skills:\n"
+        "- Experience in AI/ML products, User research"
     ),
 }
 
@@ -665,7 +711,7 @@ if analyze_button and uploaded_file and job_description:
             f"{API_BASE}/analyze",
             files={"cv_file": (uploaded_file.name, uploaded_file.getvalue(), "application/pdf")},
             data={"job_description": job_description},
-            timeout=60,
+            timeout=180,
         )
 
         # Step 4: Saving
@@ -767,42 +813,7 @@ with kb_tab_stats:
         status_emoji = {"active": "🟢", "empty": "🟡", "disabled": "🔴"}.get(status, "⚪")
         st.metric("Status", f"{status_emoji} {status.title()}")
 
-    # Sources breakdown
-    sources = stats.get("sources", {})
-    if sources:
-        st.markdown("#### 📁 Sources")
-        for src_name, chunk_count in sources.items():
-            src_col1, src_col2 = st.columns([4, 1])
-            with src_col1:
-                st.markdown(f"""
-                    <div class="result-card" style="padding: 0.8rem 1rem; margin-bottom: 0.4rem;">
-                        <strong>{src_name}</strong>
-                        <span style="color: #888; margin-left: 0.5rem;">{chunk_count} chunks</span>
-                    </div>
-                """, unsafe_allow_html=True)
-            with src_col2:
-                if st.button("🗑️", key=f"del_{src_name}", help=f"Delete '{src_name}'"):
-                    try:
-                        resp = requests.delete(
-                            f"{API_BASE}/knowledge/documents",
-                            params={"source": src_name},
-                            timeout=10,
-                        )
-                        data = resp.json()
-                        if data.get("success"):
-                            st.success(f"Deleted {data['deleted_count']} chunks from '{src_name}'")
-                            st.rerun()
-                        else:
-                            st.error("Delete failed")
-                    except Exception as e:
-                        st.error(f"Error: {e}")
-
-    # Types breakdown
-    types = stats.get("types", {})
-    if types:
-        st.markdown("#### 🏷️ Document Types")
-        for type_name, count in types.items():
-            st.markdown(f"- **{type_name}**: {count} chunks")
+    st.info("System knowledge base is active and monitoring all ingested methodology books and job descriptions.")
 
 
 with kb_tab_upload:

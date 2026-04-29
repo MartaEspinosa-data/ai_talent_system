@@ -9,7 +9,6 @@
 [![OpenAI](https://img.shields.io/badge/OpenAI-GPT--4o-412991?logo=openai&logoColor=white)](https://openai.com)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docker.com)
 [![Tests](https://img.shields.io/badge/Tests-pytest-0A9EDC?logo=pytest&logoColor=white)](tests/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 *An AI-powered recruitment assistant that combines multi-agent orchestration, RAG retrieval, and persistent memory to deliver structured candidate evaluations against job descriptions.*
 
@@ -326,9 +325,3 @@ ai_talent_system/
 | **Test Coverage** | pytest suite validates endpoints, schemas, and services |
 | **Security** | Non-root Docker containers, `.env`-based secret management |
 | **Reproducibility** | Pinned dependencies, Docker volumes, deterministic builds |
-
----
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
